@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Digital Library Catalogue</title>
+  <style>
+    body { font-family: Arial; background: #f2f2f2; padding: 30px; }
+    h1 { text-align: center; }
+    form, .search-box, .book { background: white; padding: 20px; margin: 15px auto; max-width: 500px; border-radius: 10px; }
+    input, select { width: 95%; padding: 10px; margin: 6px 0; }
+    button { width: 100%; padding: 11px; background: #2563eb; color: white; border: none; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Digital Library Catalogue</h1>
+
+  <div class="search-box">
+    <input id="search" placeholder="Search by title, author or category">
+    <select id="categoryFilter">
+      <option value="">All Categories</option>
+    </select>
+  </div>
+
+  <form id="bookForm">
+    <input id="title" placeholder="Book Title" required>
+    <input id="author" placeholder="Author" required>
+    <input id="category" placeholder="Category" required>
+    <input id="year" type="number" placeholder="Year" required>
+    <button>Add Book</button>
+  </form>
+
+  <div id="books"></div>
+
+  <script>
+    const API = "http://localhost:5000/api/books";
+    let allBooks = [];
+
+    async function loadBooks() {
+      const res = await fetch(API);
+      allBooks = await res.json();
+
+      const categories = [...new Set(allBooks.map(book => book.category))];
+      categoryFilter.innerHTML = '<option value="">All Categories</option>' +
+        categories.map(c => `<option value="${c}">${c}</option>`).join("");
+
+      displayBooks();
+    }
+
+    function displayBooks() {
+      const text = search.value.toLowerCase();
+      const selectedCategory = categoryFilter.value;
+
+      const filtered = allBooks.filter(book => {
+        const matchSearch =
+          book.title.toLowerCase().includes(text) ||
+          book.author.toLowerCase().includes(text) ||
+          book.category.toLowerCase().includes(text);
+
+        const matchCategory = selectedCategory === "" || book.category === selectedCategory;
+        return matchSearch && matchCategory;
+      });
+
+      books.innerHTML = filtered.length ? filtered.map(book => `
+        <div class="book">
+          <h3>${book.title}</h3>
+          <p>Author: ${book.author}</p>
+          <p>Category: ${book.category}</p>
+          <p>Year: ${book.year}</p>
+          <p>${book.available ? "Available" : "Not Available"}</p>
+        </div>
+      `).join("") : '<div class="book">No books found</div>';
+    }
+
+    search.addEventListener("input", displayBooks);
+    categoryFilter.addEventListener("change", displayBooks);
+
+    bookForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.value,
+          author: author.value,
+          category: category.value,
+          year: Number(year.value)
+        })
+      });
+      e.target.reset();
+      loadBooks();
+    });
+
+    loadBooks();
+  </script>
+</body>
+</html>
